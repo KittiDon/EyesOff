@@ -27,11 +27,18 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 </plist>
 PLIST
 
-swiftc -O \
-    -target x86_64-apple-macosx13.0 \
-    -framework Cocoa -framework ServiceManagement \
-    -o "$APP/Contents/MacOS/EyesOff" \
-    "$SRC_DIR/Sources/main.swift"
+# Universal binary: runs natively on both Apple Silicon and Intel.
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+for arch in arm64 x86_64; do
+    swiftc -O \
+        -target "$arch-apple-macosx13.0" \
+        -framework Cocoa -framework ServiceManagement \
+        -o "$TMP/EyesOff-$arch" \
+        "$SRC_DIR/Sources/main.swift"
+done
+lipo -create "$TMP/EyesOff-arm64" "$TMP/EyesOff-x86_64" \
+    -output "$APP/Contents/MacOS/EyesOff"
 
 codesign --force --deep --sign - "$APP"
 
